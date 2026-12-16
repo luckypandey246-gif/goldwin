@@ -717,7 +717,23 @@ async function loadGameSettings(){
 
         window.isMaintenanceOn = data.maintenanceMode === true;
         window.currentAnnouncement = data.announcement || "";
+window.isMaintenanceOn = data.maintenanceMode === true;
 
+const maintenanceScreen = document.getElementById('maintenance-screen');
+const game3D = document.getElementById('section-3d');
+const game2D = document.getElementById('section-2d');
+
+if(maintenanceScreen){
+    maintenanceScreen.style.display = window.isMaintenanceOn ? "block" : "none";
+}
+
+if(game3D){
+    game3D.style.display = window.isMaintenanceOn ? "none" : "";
+}
+
+if(game2D){
+    game2D.style.display = window.isMaintenanceOn ? "none" : "";
+  }
         const announcementBar = document.getElementById('announcement-bar');
         const announcementText = document.getElementById('announcement-text');
 
