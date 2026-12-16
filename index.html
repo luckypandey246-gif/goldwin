@@ -753,16 +753,16 @@ async function loadGameSettings(){
         }
 
         if(screen){
-            screen.style.display = window.isMaintenanceOn ? "block" : "none";
-        }
+    screen.style.display = window.isMaintenanceOn ? "block" : "none";
+}
 
-        if(section3d){
-            section3d.style.display = window.isMaintenanceOn ? "none" : "";
-        }
+if(section3d){
+    section3d.style.display = window.isMaintenanceOn ? "none" : "";
+}
 
-        if(section2d){
-            section2d.style.display = window.isMaintenanceOn ? "none" : "";
-        }
+if(section2d){
+    section2d.style.display = window.isMaintenanceOn ? "none" : "";
+  }
 
     }catch(e){
         console.log(e);
@@ -1933,20 +1933,18 @@ function getClaimedAmount(t) {
         return result.slice(1, 3) === num ? points * 90 : 0;
     }
 
-    // ANY PAIR = 300
-    if (type.includes("any") || type === "ap") {
-        const pairs = [
-            result.slice(0, 2),
-            result.slice(1, 3),
-            result[0] + result[2]
-        ];
-        return pairs.includes(num) ? points * 30 : 0;
-    }
+    // ANY PAIR = 300 per matching pair
+if (type.includes("any") || type === "ap") {
+    const pairs = [
+        result.slice(0, 2),
+        result.slice(1, 3),
+        result[0] + result[2]
+    ];
 
-    // SPLIT PAIR = 900
-    if (type === "sp" || type.includes("split")) {
-        return (result[0] + result[2]) === num ? points * 90 : 0;
-    }
+    const count = pairs.filter(pair => pair === num).length;
+
+    return points * 30 * count;
+          }
 
     // STRAIGHT / EXACT = 9000 (900x)
     if (type.includes("straight") || type.includes("exact")) {
@@ -1962,10 +1960,10 @@ function getClaimedAmount(t) {
         return result === num ? points * 900 : 0;
     }
 
-    // BOX DOUBLE (112 = 121 = 211 = 221 = 212 = 122) → 300x
-    if (num.length === 3 && new Set(num).size === 2) {
-        return uniq(num) === uniq(result) ? points * 300 : 0;
-    }
+    // BOX DOUBLE → 300x
+if (num.length === 3 && new Set(num).size === 2) {
+    return sorted(num) === sorted(result) ? points * 300 : 0;
+      }
 
     // BOX SINGLE (123 = 312 = 231 = 132 = 213 = 321) → 150x
     if (num.length === 3) {
