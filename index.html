@@ -1617,7 +1617,9 @@ function updateGrandTotal(){
 }
 
 function removeCartItem(index){cartItems.splice(index,1);updateCartPreview();updateGrandTotal();}
+
 function autoAddNumber(){const f=document.getElementById('input-num'),num=f.value.trim();let types=[];document.querySelectorAll('.type-cb:checked').forEach(cb=>types.push(cb.value));const isPair=types.some(t=>['FP','BP','SP','Any Pair'].includes(t));const is3D=types.some(t=>['Box','Straight'].includes(t));let len=3;if(isPair&&!is3D)len=2;if(num.length===len){let panels=[];document.querySelectorAll('.panel-cb:checked').forEach(cb=>panels.push(cb.value));if(panels.length===0||types.length===0){showCustomAlert("Notice","Please select A/B/C and Type first!");f.value='';return;}const pts=parseInt(document.querySelector('input[name="pts"]:checked').value);cartItems.push({number:num,panels:panels,types:types,points:pts,is2D:false});f.value='';updateGrandTotal();updateCartPreview();}}
+
 
 function render2DPopupContent(){const c=document.getElementById('popup-2d-content');if(!c)return;const D=currentResult.D;if(!D||typeof D!=='object'){c.innerHTML='--';return;}let html='';['10','30','50'].forEach(b=>{html+='<div style="display:flex;justify-content:space-between;margin-bottom:5px">';for(let i=0;i<=9;i++){const p=(parseInt(b)+i).toString(),s=D[p]||'--';html+=`<span style="flex:1;text-align:center;color:#d32f2f">${p}-${s}</span>`;}html+='</div>';});c.innerHTML=html;}
 function closeResultPopup3D(){document.getElementById('result-popup-3d').style.display='none';if(currentResult.D){render2DPopupContent();document.getElementById('result-popup-2d').style.display='flex';}}
@@ -1902,9 +1904,11 @@ tGroup.forEach(it => {
     const winAmount = getClaimedAmount(it);
 
     const winLabel = winAmount > 0
-        ? `<span style="color:green;font-weight:bold;white-space:nowrap;">WIN ₹${winAmount}</span>`
-        : '';
-
+    ? `<span style="white-space:nowrap;">
+        <span style="color:green;font-weight:bold;">WIN ₹${winAmount}</span>
+        ${it.status === 'CLAIMED' ? '<span style="color:red;font-weight:bold;margin-left:6px;">✓ CLAIMED</span>' : ''}
+       </span>`
+    : '';
     tbody += `<tr>
         <td>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -1925,7 +1929,6 @@ tGroup.forEach(it => {
     document.getElementById('receipt-modal').style.display='flex';
 }
 
-
 function getClaimedAmount(t) {
 
     const match = resultHistory.find(r =>
@@ -1942,69 +1945,73 @@ function getClaimedAmount(t) {
         .toLowerCase()
         .replace(/[\s_-]/g, "");
 
-    // ========== 2D MATCH ==========
+    // 2D MATCH
     if (t.is2D) {
         if (!match.D) return 0;
         const parts = num.split("-");
         return match.D[parts[0]] === parts[1] ? points * 90 : 0;
     }
 
-    // ========== A / B / C RESULT ==========
+    // A / B / C RESULT
     const rawResult = match[t.panel];
     if (rawResult === undefined || rawResult === null || rawResult === "") return 0;
 
     const result = String(rawResult).padStart(3, "0");
     if (result.length !== 3) return 0;
 
-    // FRONT PAIR = 900
+    // FP = FIRST TWO DIGITS
     if (type.includes("front") || type === "fp") {
         return result.slice(0, 2) === num ? points * 90 : 0;
     }
 
-    // BACK PAIR = 900
+    // BP = LAST TWO DIGITS
     if (type.includes("back") || type === "bp") {
         return result.slice(1, 3) === num ? points * 90 : 0;
     }
 
-    // ANY PAIR = 300 per matching pair
-if (type.includes("any") || type === "ap") {
-    const pairs = [
-        result.slice(0, 2),
-        result.slice(1, 3),
-        result[0] + result[2]
-    ];
+    // SP = FIRST AND THIRD DIGITS
+    if (type === "sp" || type.includes("singlepana")) {
+        return (result[0] + result[2]) === num ? points * 90 : 0;
+    }
 
-    const count = pairs.filter(pair => pair === num).length;
+    // ANY PAIR = 300 PER MATCHING PAIR
+    if (type.includes("any") || type === "ap") {
+        const pairs = [
+            result.slice(0, 2),
+            result.slice(1, 3),
+            result[0] + result[2]
+        ];
 
-    return points * 30 * count;
-          }
+        const count = pairs.filter(pair => pair === num).length;
+        return points * 30 * count;
+    }
 
-    // STRAIGHT / EXACT = 9000 (900x)
+    // STRAIGHT / EXACT
     if (type.includes("straight") || type.includes("exact")) {
         return result === num ? points * 900 : 0;
     }
 
-    // ========== BOX LOGIC ==========
-    const uniq   = n => [...new Set(String(n).split(""))].sort().join("");
+    // BOX
     const sorted = n => String(n).split("").sort().join("");
 
-    // BOX TRIPLE (111, 222...) → exact hi, 900x
+    // TRIPLE BOX: 111, 222 etc.
     if (num.length === 3 && new Set(num).size === 1) {
         return result === num ? points * 900 : 0;
     }
 
-    // BOX DOUBLE → 300x
-if (num.length === 3 && new Set(num).size === 2) {
-    return sorted(num) === sorted(result) ? points * 300 : 0;
-      }
+    // DOUBLE BOX: 664, 646, 466
+    if (num.length === 3 && new Set(num).size === 2) {
+        return sorted(num) === sorted(result) ? points * 300 : 0;
+    }
 
-    // BOX SINGLE (123 = 312 = 231 = 132 = 213 = 321) → 150x
+    // SINGLE BOX
     if (num.length === 3) {
         return sorted(num) === sorted(result) ? points * 150 : 0;
     }
 
     return 0;
 }
+
 
 
 async function claimTicket(pId) {
