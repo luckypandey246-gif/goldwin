@@ -359,6 +359,12 @@ body{background:#f0f0f0;font-size:12px;padding-bottom:150px;overflow-x:hidden}
 <div class="page-overlay" id="page-2d-result"><div id="page-2d-result-content"></div></div>
 <div class="page-overlay" id="page-account">
     <div class="page-header"><span>My Account Stats</span><button class="btn-sm btn-refresh" onclick="hidePage()">Back</button></div>
+  <div style="background:#fff;padding:12px;border-radius:8px;margin-bottom:15px;">
+    <label style="font-weight:bold;color:#333;">Select Account Date:</label>
+    <input type="date" id="acc-date-filter"
+        onchange="loadAccountStats()"
+        style="width:100%;padding:10px;margin-top:8px;border:1px solid #ccc;border-radius:5px;">
+  </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px;">
         <div class="stat-box" style="flex:1;min-width:100px;"><h4>Total Played</h4><div class="val" style="color:#d32f2f" id="acc-total-bets">₹0</div></div>
         <div class="stat-box" style="flex:1;min-width:100px;"><h4>Total Won</h4><div class="val" style="color:#4caf50" id="acc-total-won">₹0</div></div>
@@ -961,7 +967,56 @@ async function forceGenerateMissingResults() {
 
 window.adminActivityByUser = {};
 
+function getAdminActivityWin(t, results) {
+    const date = String(t.advanceDate || "");
+    const time = normalizeTimeString(t.advanceTime);
+    const match = results[date + "_" + time];
 
+    if (!match) return 0;
+
+    const points = Number(t.points) || 0;
+    const num = String(t.number || "").trim();
+
+    if (t.is2D) {
+        const parts = num.split("-");
+        return match.D && parts.length === 2 &&
+            String(match.D[parts[0]]) === parts[1]
+            ? points * 90 : 0;
+    }
+
+    const raw = match[t.panel];
+    if (raw === undefined || raw === null) return 0;
+
+    const result = String(raw).padStart(3, "0");
+    const type = String(t.type || "").toLowerCase()
+        .replace(/[\s_-]/g, "");
+
+    if (type.includes("front") || type === "fp")
+        return result.slice(0, 2) === num ? points * 90 : 0;
+
+    if (type.includes("back") || type === "bp")
+        return result.slice(1, 3) === num ? points * 90 : 0;
+
+    if (type.includes("any") || type === "ap")
+        return [result.slice(0,2), result.slice(1,3),
+            result[0] + result[2]].includes(num) ? points * 30 : 0;
+
+    if (type === "sp" || type.includes("split"))
+        return result[0] + result[2] === num ? points * 90 : 0;
+
+    if (type.includes("straight") || type.includes("exact"))
+        return result === num ? points * 900 : 0;
+
+    const sorted = n => String(n).split("").sort().join("");
+
+    if (num.length === 3 && sorted(num) === sorted(result)) {
+        if (new Set(num).size === 1) return result === num ? points * 900 : 0;
+        if (new Set(num).size === 2) return points * 300;
+        return points * 150;
+    }
+
+    return 0;
+  }
 async function loadUserActivity() {
     const list = document.getElementById('admin-activity-list');
     list.innerHTML = "Loading...";
@@ -1036,9 +1091,12 @@ async function loadUserActivity() {
             const email = adminUsersCache[uid] || uid;
 
             const total = tickets.reduce(
-                (sum, t) => sum + Number(t.totalCost || 0), 0
-            );
+    (sum, t) => sum + Number(t.totalCost || 0), 0
+);
 
+const totalWin = tickets.reduce(
+    (sum, t) => sum + getAdminActivityWin(t, results), 0
+);
             const safeUid = encodeURIComponent(uid);
 
             html += `
@@ -1051,11 +1109,11 @@ async function loadUserActivity() {
                 </div>
 
                 <div style="color:white;font-size:12px;margin-top:6px;">
-                    Total Bets: ${tickets.length}
+                    Total Bets: ₹${total}
                 </div>
 
                 <div style="color:#4caf50;font-weight:bold;margin-top:5px;">
-                    Total Points: ${total}
+                    Total Points (Winning): ₹${totalWin}
                 </div>
 
                 <button
@@ -1579,7 +1637,47 @@ setInterval(updateTimers, 1000);
 function updateClock(){let n=new Date();document.getElementById('real-time-clock').innerText=`${n.toLocaleDateString('en-GB')}, ${n.toLocaleTimeString('en-US')}`;}
 setInterval(updateClock,1000);
 
-function loadAccountStats(){let totalPlayed=0;let totalWon=0;boughtTickets.forEach(t=>{totalPlayed+=t.totalCost;let win=getClaimedAmount(t);if(win>0)totalWon+=win;});const net=totalWon-totalPlayed;document.getElementById('acc-total-bets').innerText="₹"+totalPlayed;document.getElementById('acc-total-won').innerText="₹"+totalWon;const netEl=document.getElementById('acc-net-result');netEl.innerText="₹"+net;if(net>=0){netEl.style.color="#4caf50";document.getElementById('acc-net-box').className="stat-box profit";}else{netEl.style.color="#f44336";document.getElementById('acc-net-box').className="stat-box loss";}}
+function loadAccountStats(){
+
+    const dateInput = document.getElementById('acc-date-filter');
+
+    if(!dateInput.value){
+        dateInput.value = getLocalDateStr();
+    }
+
+    const selectedDate = dateInput.value;
+
+    let totalPlayed = 0;
+    let totalWon = 0;
+
+    boughtTickets.forEach(t => {
+
+        if(t.advanceDate !== selectedDate) return;
+
+        totalPlayed += Number(t.totalCost) || 0;
+
+        const win = getClaimedAmount(t);
+
+        if(win > 0) totalWon += win;
+    });
+
+    const net = totalWon - totalPlayed;
+
+    document.getElementById('acc-total-bets').innerText = "₹" + totalPlayed;
+    document.getElementById('acc-total-won').innerText = "₹" + totalWon;
+
+    const netEl = document.getElementById('acc-net-result');
+
+    netEl.innerText = "₹" + net;
+
+    if(net >= 0){
+        netEl.style.color = "#4caf50";
+        document.getElementById('acc-net-box').className = "stat-box profit";
+    }else{
+        netEl.style.color = "#f44336";
+        document.getElementById('acc-net-box').className = "stat-box loss";
+    }
+          }
 
 function showCustomConfirm(t,m,cb){document.getElementById('custom-modal-title').innerText=t;document.getElementById('custom-modal-body').innerText=m;document.getElementById('custom-yes-btn').innerText="Yes";document.getElementById('custom-no-btn').style.display='block';document.getElementById('custom-modal').style.display='flex';confirmCallback=cb;}
 function showCustomAlert(t,m){document.getElementById('custom-modal-title').innerText=t;document.getElementById('custom-modal-body').innerText=m;document.getElementById('custom-yes-btn').innerText="OK";document.getElementById('custom-no-btn').style.display='none';document.getElementById('custom-modal').style.display='flex';confirmCallback=null;}
