@@ -1846,32 +1846,68 @@ async function checkAndGenerateMissingResults(){
   }
 
             const findSafeNum = (bets, is2D = false) => {
-                let bestNum = is2D ? Math.floor(Math.random() * 90 + 10).toString() : Math.floor(Math.random() * 900 + 100).toString();
-                let minPayout = 999999999;
-                let totalBets = Object.values(bets).reduce((a, b) => a + b, 0);
+    let bestNum = is2D ? Math.floor(Math.random() * 90 + 10).toString() : Math.floor(Math.random() * 900 + 100).toString();
+    let minPayout = 999999999;
+    let totalBets = Object.values(bets).reduce((a, b) => a + b, 0);
 
-                for(let i=0; i<100; i++) {
-                    let testNum = is2D ? Math.floor(Math.random() * 90 + 10).toString() : Math.floor(Math.random() * 900 + 100).toString();
-                    let payout = 0;
-                    for(let betNum in bets) {
-                        let cost = bets[betNum];
-                        if (is2D) { if (betNum === testNum) payout += (90)*cost; } 
-                        else { if (betNum === testNum) payout += 900*cost; let sortedTest = testNum.split('').sort().join(''); let sortedBet = betNum.split('').sort().join(''); if (sortedTest === sortedBet) { let isDouble = new Set(testNum.split('')).size === 2; payout += ((isDouble ? 3000 : 1500)/10)*cost; } }
-                    }
-                    if (payout < minPayout) { minPayout = payout; bestNum = testNum; }
-                    if (minPayout === 0) break;
+    for(let i=0; i<100; i++) {
+        let testNum = is2D ? Math.floor(Math.random() * 90 + 10).toString() : Math.floor(Math.random() * 900 + 100).toString();
+        let payout = 0;
+
+        // testNum ke pairs
+        let fp = testNum.length === 3 ? testNum.slice(0, 2) : null;
+        let bp = testNum.length === 3 ? testNum.slice(1, 3) : null;
+        let sp = testNum.length === 3 ? testNum[0] + testNum[2] : null;
+
+        for(let betNum in bets) {
+            let cost = bets[betNum];
+
+            if (is2D) {
+                if (betNum === testNum) payout += 90 * cost;
+                continue;
+            }
+
+            // ── 3-DIGIT: STRAIGHT / BOX ──
+            if (betNum.length === 3) {
+                if (betNum === testNum) payout += 900 * cost;
+                let sortedTest = testNum.split('').sort().join('');
+                let sortedBet = betNum.split('').sort().join('');
+                if (sortedTest === sortedBet) {
+                    let isDouble = new Set(testNum.split('')).size === 2;
+                    payout += ((isDouble ? 3000 : 1500)/10) * cost;
                 }
-                
-                if (totalBets > 0 && minPayout === 0 && Math.random() < 0.2) {
-                    let betNums = Object.keys(bets);
-                    if (betNums.length > 0) {
-                        let chosen = betNums[Math.floor(Math.random() * betNums.length)];
-                        let payoutForChosen = is2D ? (90 * bets[chosen]) : (900 * bets[chosen]);
-                        if(payoutForChosen < totalBets) { return chosen; }
-                    }
+            }
+
+            // ── 2-DIGIT: FP / BP / SP / AP ──
+            if (betNum.length === 2) {
+                let matches = 0;
+                if (betNum === fp) matches++;
+                if (betNum === bp) matches++;
+                if (betNum === sp) matches++;
+
+                if (matches > 0) {
+                    // FP/BP/SP: 90x per match
+                    payout += 90 * cost * matches;
+                    // AP (Any Pair): 30x per match  ← YEH ADD HUA
+                    payout += 30 * cost * matches;
                 }
-                return bestNum;
-            };
+            }
+        }
+
+        if (payout < minPayout) { minPayout = payout; bestNum = testNum; }
+        if (minPayout === 0) break;
+    }
+
+    if (totalBets > 0 && minPayout === 0 && Math.random() < 0.2) {
+        let betNums = Object.keys(bets);
+        if (betNums.length > 0) {
+            let chosen = betNums[Math.floor(Math.random() * betNums.length)];
+            let payoutForChosen = is2D ? (90 * bets[chosen]) : (900 * bets[chosen]);
+            if(payoutForChosen < totalBets) { return chosen; }
+        }
+    }
+    return bestNum;
+};
 
             let A = existingData && existingData.A ? existingData.A : findSafeNum(betsA); 
             let B = existingData && existingData.B ? existingData.B : findSafeNum(betsB); 
